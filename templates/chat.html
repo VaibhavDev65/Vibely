@@ -95,7 +95,7 @@
             {% for acc in chat_users %}
             <div onclick="openChat('{{ acc.id }}', '{{ acc.username }}')"
                 class="all-user-card flex items-center justify-between p-3 rounded-xl hover:bg-gray-800/50 cursor-pointer transition mb-1 group"
-                data-username="{{ acc.username | lower }}" id="user-item-{{ acc.id }}">
+                data-username="{{ acc.username | lower }}" data-user-id="{{ acc.id }}" data-display-username="{{ acc.username }}" id="user-item-{{ acc.id }}">
                 <div class="flex items-center gap-3">
                     <div class="relative w-11 h-11 rounded-2xl bg-gradient-to-tr from-purple-600 to-indigo-600 flex items-center justify-center font-bold text-white text-sm shadow">
                         {{ acc.username[0] | upper }}
@@ -245,8 +245,15 @@
         </div>
     </div>
 
+    <!-- LEFT SIDEBAR CHAT RIGHT-CLICK CONTEXT MENU -->
+    <div id="chat-item-context-menu" class="hidden fixed z-50 w-40 bg-[#16161c] border border-gray-800 rounded-xl shadow-2xl overflow-hidden text-xs">
+        <button id="ctx-delete-chat-btn" onclick="tempDeleteChatFromList()" class="w-full text-left px-4 py-2.5 text-red-400 hover:bg-red-500/10 flex items-center gap-2 transition">
+            <i class="fa-solid fa-trash-can"></i> Delete Chat
+        </button>
+    </div>
+
     <!-- MESSAGE RIGHT-CLICK CONTEXT MENU -->
-    <div id="msg-context-menu" class="hidden absolute z-50 w-36 bg-[#16161c] border border-gray-800 rounded-xl shadow-2xl overflow-hidden text-xs">
+    <div id="msg-context-menu" class="hidden fixed z-50 w-36 bg-[#16161c] border border-gray-800 rounded-xl shadow-2xl overflow-hidden text-xs">
         <button id="ctx-edit-btn" onclick="openEditMessageModal()" class="w-full text-left px-4 py-2.5 text-gray-200 hover:bg-gray-800 flex items-center gap-2 transition">
             <i class="fa-solid fa-pen text-indigo-400"></i> Edit
         </button>
@@ -294,11 +301,63 @@
         let isUserVerified = document.body.getAttribute('data-verified') === '1';
         let currentMyUserId = parseInt(document.body.getAttribute('data-current-user-id')) || 0;
         let currentSelectedMsg = null;
+        let currentSelectedChatUser = null;
 
         window.addEventListener('click', () => {
             const menu = document.getElementById('msg-context-menu');
+            const chatMenu = document.getElementById('chat-item-context-menu');
             if (menu) menu.classList.add('hidden');
+            if (chatMenu) chatMenu.classList.add('hidden');
         });
+
+        function attachChatListContextMenus() {
+            document.querySelectorAll('#chat-list .all-user-card').forEach(card => {
+                const userId = card.getAttribute('data-user-id') || card.id.replace('user-item-', '');
+                const displayUsername = card.getAttribute('data-display-username') || card.getAttribute('data-username');
+
+                card.addEventListener('contextmenu', (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+
+                    const msgMenu = document.getElementById('msg-context-menu');
+                    if (msgMenu) msgMenu.classList.add('hidden');
+
+                    currentSelectedChatUser = { id: userId, username: displayUsername };
+                    const chatMenu = document.getElementById('chat-item-context-menu');
+                    if (chatMenu) {
+                        chatMenu.style.top = `${e.clientY}px`;
+                        chatMenu.style.left = `${e.clientX}px`;
+                        chatMenu.classList.remove('hidden');
+                    }
+                });
+            });
+        }
+
+        function tempDeleteChatFromList() {
+            if (!currentSelectedChatUser) return;
+            const targetId = currentSelectedChatUser.id;
+
+            fetch('/api/chat/temp_delete', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ target_id: targetId })
+            })
+            .then(res => res.json())
+            .then(data => {
+                if (data.status === 'success') {
+                    const item = document.getElementById(`user-item-${targetId}`);
+                    if (item) item.remove();
+
+                    if (String(activeReceiverId) === String(targetId)) {
+                        activeReceiverId = null;
+                        activeReceiverUsername = null;
+                        if (pollingInterval) clearInterval(pollingInterval);
+                        document.getElementById('active-chat-area').classList.add('hidden');
+                        document.getElementById('no-chat-selected').classList.remove('hidden');
+                    }
+                }
+            });
+        }
 
         function toggleNewChatModal() {
             document.getElementById('new-chat-modal').classList.toggle('hidden');
@@ -311,7 +370,7 @@
 
         function filterChats() {
             const query = document.getElementById('chat-search').value.toLowerCase();
-            document.querySelectorAll('.all-user-card').forEach(card => {
+            document.querySelectorAll('#chat-list .all-user-card').forEach(card => {
                 const username = card.getAttribute('data-username');
                 if (username) {
                     card.style.display = username.includes(query) ? 'flex' : 'none';
@@ -400,10 +459,10 @@
 
                     msgs.forEach(msg => {
                         const isMe = String(msg.sender_id) !== String(activeReceiverId);
-                        const alignClass = isMe 
-                            ? 'ml-auto bg-gradient-to-r from-indigo-600 to-violet-600 text-white rounded-2xl rounded-tr-sm shadow-md' 
+                        const alignClass = isMe
+                            ? 'ml-auto bg-gradient-to-r from-indigo-600 to-violet-600 text-white rounded-2xl rounded-tr-sm shadow-md'
                             : 'mr-auto bg-gray-900 border border-gray-800 text-gray-200 rounded-2xl rounded-tl-sm shadow';
-                        
+
                         const dateObj = new Date(msg.timestamp);
                         const timeString = dateObj.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
@@ -417,9 +476,13 @@
                             </div>
                         `;
 
-                        // Right-click context menu event listener
                         div.addEventListener('contextmenu', (e) => {
                             e.preventDefault();
+                            e.stopPropagation();
+
+                            const chatMenu = document.getElementById('chat-item-context-menu');
+                            if (chatMenu) chatMenu.classList.add('hidden');
+
                             currentSelectedMsg = {
                                 id: msg.id,
                                 text: msg.message,
@@ -431,7 +494,6 @@
                             const menu = document.getElementById('msg-context-menu');
                             if (menu) {
                                 const editBtn = document.getElementById('ctx-edit-btn');
-                                // Only allow editing own messages
                                 if (Number(msg.sender_id) === currentMyUserId) {
                                     editBtn.style.display = 'flex';
                                 } else {
@@ -453,7 +515,6 @@
                 });
         }
 
-        // Context Menu Actions
         function openEditMessageModal() {
             if (!currentSelectedMsg) return;
             document.getElementById('edit-msg-input').value = currentSelectedMsg.text;
@@ -479,8 +540,6 @@
                 if (data.status === 'success') {
                     closeEditMsgModal();
                     fetchMessages();
-                } else {
-                    alert(data.message || 'Failed to edit message.');
                 }
             });
         }
@@ -499,9 +558,8 @@
 
         function deleteMessageAction() {
             if (!currentSelectedMsg) return;
-            if (!confirm('Are you sure you want to delete this message?')) return;
 
-            fetch('/api/message/delete', {
+            fetch('/api/message/permanent_delete', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ message_id: currentSelectedMsg.id })
@@ -510,8 +568,6 @@
             .then(data => {
                 if (data.status === 'success') {
                     fetchMessages();
-                } else {
-                    alert(data.message || 'Failed to delete message.');
                 }
             });
         }
@@ -550,16 +606,14 @@
                 if (data.status === 'success') {
                     toggleSlidePanel();
                     fetchMessages();
-                } else {
-                    alert('Action failed.');
                 }
             });
         }
 
         function deleteCurrentChat() {
-            if (!confirm("Are you sure you want to delete this chat?")) return;
+            if (!activeReceiverId) return;
 
-            fetch('/api/delete_chat', {
+            fetch('/api/chat/temp_delete', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ target_id: activeReceiverId })
@@ -569,14 +623,12 @@
                 if (data.status === 'success') {
                     toggleSlidePanel();
                     location.reload();
-                } else {
-                    alert('Failed to delete chat.');
                 }
             });
         }
 
         function recoverCurrentChat() {
-            if (!confirm("Recover past messages for this chat?")) return;
+            if (!activeReceiverId) return;
 
             fetch('/api/recover_chat', {
                 method: 'POST',
@@ -588,49 +640,58 @@
                 if (data.status === 'success') {
                     toggleSlidePanel();
                     fetchMessages();
-                } else {
-                    alert(data.message || 'Only verified accounts can recover chats.');
                 }
             });
         }
+
+        function renderChatList(chatUsers) {
+            const chatListContainer = document.getElementById('chat-list');
+            if (!chatListContainer) return;
+
+            let html = '';
+            if (chatUsers && chatUsers.length > 0) {
+                chatUsers.forEach(acc => {
+                    const safeUsername = String(acc.username);
+                    html += `
+                    <div onclick="openChat('${acc.id}', '${safeUsername}')"
+                        class="all-user-card flex items-center justify-between p-3 rounded-xl hover:bg-gray-800/50 cursor-pointer transition mb-1 group"
+                        data-username="${safeUsername.toLowerCase()}" data-user-id="${acc.id}" data-display-username="${safeUsername}" id="user-item-${acc.id}">
+                        <div class="flex items-center gap-3">
+                            <div class="relative w-11 h-11 rounded-2xl bg-gradient-to-tr from-purple-600 to-indigo-600 flex items-center justify-center font-bold text-white text-sm shadow">
+                                ${safeUsername[0].toUpperCase()}
+                            </div>
+                            <div>
+                                <h3 class="text-sm font-semibold text-gray-200 group-hover:text-white flex items-center gap-1.5">
+                                    ${safeUsername}
+                                    ${acc.verified ? '<img src="/static/assets/verified_badge.svg" class="w-3.5 h-3.5 inline" alt="Verified">' : ''}
+                                </h3>
+                                <p class="text-[11px] text-gray-400 truncate max-w-[160px]">Tap to open chat</p>
+                            </div>
+                        </div>
+                    </div>`;
+                });
+            } else {
+                html = `
+                <div class="p-8 text-center text-gray-500 text-xs mt-10">
+                    <p class="font-medium text-gray-400">No conversations yet</p>
+                </div>`;
+            }
+
+            if (!document.getElementById('chat-search').value) {
+                chatListContainer.innerHTML = html;
+                attachChatListContextMenus();
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            attachChatListContextMenus();
+        });
 
         setInterval(() => {
             fetch('/api/chat_list')
                 .then(res => res.json())
                 .then(chatUsers => {
-                    const chatListContainer = document.getElementById('chat-list');
-                    if (!chatListContainer) return;
-
-                    let html = '';
-                    if (chatUsers.length > 0) {
-                        chatUsers.forEach(acc => {
-                            html += `
-                            <div onclick="openChat('${acc.id}', '${acc.username}')"
-                                class="all-user-card flex items-center justify-between p-3 rounded-xl hover:bg-gray-800/50 cursor-pointer transition mb-1 group"
-                                data-username="${acc.username.toLowerCase()}" id="user-item-${acc.id}">
-                                <div class="flex items-center gap-3">
-                                    <div class="relative w-11 h-11 rounded-2xl bg-gradient-to-tr from-purple-600 to-indigo-600 flex items-center justify-center font-bold text-white text-sm shadow">
-                                        ${acc.username[0].toUpperCase()}
-                                    </div>
-                                    <div>
-                                        <h3 class="text-sm font-semibold text-gray-200 group-hover:text-white flex items-center gap-1.5">
-                                            ${acc.username}
-                                            ${acc.verified ? '<img src="/static/assets/verified_badge.svg" class="w-3.5 h-3.5 inline" alt="Verified">' : ''}
-                                        </h3>
-                                        <p class="text-[11px] text-gray-400 truncate max-w-[160px]">Tap to open chat</p>
-                                    </div>
-                                </div>
-                            </div>`;
-                        });
-                    } else {
-                        html = `
-                        <div class="p-8 text-center text-gray-500 text-xs mt-10">
-                            <p class="font-medium text-gray-400">No conversations yet</p>
-                        </div>`;
-                    }
-                    if (!document.getElementById('chat-search').value) {
-                        chatListContainer.innerHTML = html;
-                    }
+                    renderChatList(chatUsers);
                 });
         }, 3000);
     </script>

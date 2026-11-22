@@ -368,15 +368,47 @@ def edit_message():
         cursor.close()
         return jsonify({"status": "error", "message": str(e)}), 500
 
+@app.route('/api/message/permanent_delete', methods=['POST'])
 @app.route('/api/message/delete', methods=['POST'])
-def delete_message():
-    data = request.json
+def permanent_delete_message():
+    data = request.json or {}
     user_id = session.get('user_id')
     msg_id = data.get('message_id')
-    
+
+    if not user_id or not msg_id:
+        return jsonify({"status": "error", "message": "Unauthorized or missing message_id"}), 400
+
     cursor = mysql.connection.cursor()
     try:
-        cursor.execute("UPDATE messages SET deleted = 1 WHERE id = %s AND (sender_id = %s OR receiver_id = %s)", (msg_id, user_id, user_id))
+        cursor.execute(
+            "DELETE FROM messages WHERE id = %s AND (sender_id = %s OR receiver_id = %s)",
+            (msg_id, user_id, user_id)
+        )
+        mysql.connection.commit()
+        cursor.close()
+        return jsonify({"status": "success"})
+    except Exception as e:
+        cursor.close()
+        return jsonify({"status": "error", "message": str(e)}), 500
+
+
+@app.route('/api/chat/temp_delete', methods=['POST'])
+@app.route('/api/delete_chat', methods=['POST'])
+def temp_delete_chat():
+    data = request.json or {}
+    my_id = session.get('user_id')
+    target_id = data.get('target_id')
+
+    if not my_id or not target_id:
+        return jsonify({"status": "error", "message": "Unauthorized"}), 400
+
+    cursor = mysql.connection.cursor()
+    try:
+        cursor.execute("""
+            UPDATE messages
+            SET deleted = 1
+            WHERE ((sender_id = %s AND receiver_id = %s) OR (sender_id = %s AND receiver_id = %s))
+        """, (my_id, target_id, target_id, my_id))
         mysql.connection.commit()
         cursor.close()
         return jsonify({"status": "success"})
@@ -706,27 +738,27 @@ def unblock_user():
         cursor.close()
         return jsonify({"status": "error", "message": str(e)}), 500
 
-@app.route('/api/delete_chat', methods=['POST'])
-def delete_chat():
-    data = request.json
-    my_id = session.get('user_id')
-    target_id = data.get('target_id')
-    if not my_id or not target_id:
-        return jsonify({"status": "error", "message": "Unauthorized"}), 400
+# @app.route('/api/delete_chat', methods=['POST'])
+# def delete_chat():
+#     data = request.json
+#     my_id = session.get('user_id')
+#     target_id = data.get('target_id')
+#     if not my_id or not target_id:
+#         return jsonify({"status": "error", "message": "Unauthorized"}), 400
         
-    cursor = mysql.connection.cursor()
-    try:
-        cursor.execute("""
-            UPDATE messages 
-            SET deleted = 1 
-            WHERE ((sender_id = %s AND receiver_id = %s) OR (sender_id = %s AND receiver_id = %s))
-        """, (my_id, target_id, target_id, my_id))
-        mysql.connection.commit()
-        cursor.close()
-        return jsonify({"status": "success"})
-    except Exception as e:
-        cursor.close()
-        return jsonify({"status": "error", "message": str(e)}), 500
+#     cursor = mysql.connection.cursor()
+#     try:
+#         cursor.execute("""
+#             UPDATE messages 
+#             SET deleted = 1 
+#             WHERE ((sender_id = %s AND receiver_id = %s) OR (sender_id = %s AND receiver_id = %s))
+#         """, (my_id, target_id, target_id, my_id))
+#         mysql.connection.commit()
+#         cursor.close()
+#         return jsonify({"status": "success"})
+#     except Exception as e:
+#         cursor.close()
+#         return jsonify({"status": "error", "message": str(e)}), 500
 
 @app.route('/api/recover_chat', methods=['POST'])
 def recover_chat():
