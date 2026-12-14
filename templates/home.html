@@ -48,6 +48,10 @@
                 <button onclick="toggleSearchDrawer()"
                     class="w-full flex items-center gap-4 p-3 rounded-lg hover:bg-gray-800 text-left"><i
                         class="fa-solid fa-search"></i> Search</button>
+                <!-- Desktop Sidebar ke andar (Messages link ke neeche) -->
+                <a href="/notifications" class="flex items-center gap-4 p-3 rounded-lg hover:bg-gray-800 relative">
+                    <i class="fa-solid fa-heart"></i> Notifications
+                </a>
                 <a href="/inbox" class="flex items-center gap-4 p-3 rounded-lg hover:bg-gray-800"><i
                         class="fa-solid fa-paper-plane"></i> Messages</a>
                 <button onclick="toggleCreateModal()"
@@ -97,10 +101,16 @@
         <div class="max-w-[630px] w-full py-4 md:py-8 px-3 md:px-4">
 
             <!-- MOBILE TOP BRAND HEADER -->
+            <!-- Mobile Top Brand Header ke andar (Vibely h1 ke saath) -->
             <div class="md:hidden flex items-center justify-between mb-4 px-1">
                 <h1
                     class="font-bold text-xl bg-gradient-to-r from-pink-500 to-indigo-500 bg-clip-text text-transparent">
-                    Vibely</h1>
+                    Vibely
+                </h1>
+                <a href="/notifications" aria-label="Notifications"
+                    class="relative p-2 text-rose-500 hover:text-rose-400 text-xl">
+                    <i class="fa-solid fa-heart"></i>
+                </a>
             </div>
 
             <!-- STORIES TRAY -->
@@ -439,6 +449,46 @@
         }
         setInterval(checkGlobalUnreadMessages, 2000);
         window.addEventListener('DOMContentLoaded', checkGlobalUnreadMessages);
+
+        // Notification badge (heart icon) - shows number of NEW (unread) notifications, checked every 2 sec
+        let lastNotifCount = 0;
+        let notifChecking = false;
+
+        function checkGlobalUnreadNotifications() {
+            if (notifChecking || document.hidden) return;   // skip overlapping / background-tab requests
+            notifChecking = true;
+            fetch('/api/notifications/unread_status')
+                .then(res => res.json())
+                .then(data => {
+                    const count = data.unread_count || 0;
+                    document.querySelectorAll('a[href="/notifications"]').forEach(el => {
+                        let badge = el.querySelector('.notif-red-dot');
+                        if (count > 0) {
+                            if (!badge) {
+                                badge = document.createElement('span');
+                                badge.className = 'notif-red-dot absolute -top-0.5 -right-0.5 md:top-1/2 md:-translate-y-1/2 md:right-3 ' +
+                                    'min-w-[18px] h-[18px] px-1 flex items-center justify-center text-[10px] font-semibold leading-none ' +
+                                    'text-white bg-rose-500 rounded-full ring-2 ring-[#0b0b0f]';
+                                el.classList.add('relative');
+                                el.appendChild(badge);
+                            }
+                            badge.textContent = count > 9 ? '9+' : count;
+                            // small pulse when a NEW notification arrives
+                            if (count > lastNotifCount) {
+                                badge.animate([{ transform: 'scale(1.6)' }, { transform: 'scale(1)' }], { duration: 350 });
+                            }
+                        } else if (badge) {
+                            badge.remove();
+                        }
+                    });
+                    lastNotifCount = count;
+                })
+                .catch(() => { })
+                .finally(() => { notifChecking = false; });
+        }
+        setInterval(checkGlobalUnreadNotifications, 2000);
+        window.addEventListener('DOMContentLoaded', checkGlobalUnreadNotifications);
+        document.addEventListener('visibilitychange', checkGlobalUnreadNotifications);
     </script>
 </body>
 

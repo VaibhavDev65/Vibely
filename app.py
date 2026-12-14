@@ -249,6 +249,19 @@ def add_comment():
     try:
         cursor.execute("INSERT INTO comments (post_id, user_id, comment_text) VALUES (%s, %s, %s)", 
                        (post_id, user_id, comment_text))
+
+        # Notify the post owner about the new comment
+        cursor.execute("SELECT user_id FROM posts WHERE id = %s", (post_id,))
+        post_row = cursor.fetchone()
+        if post_row:
+            actor_name = get_username(cursor, user_id)
+            snippet = comment_text.strip()
+            if len(snippet) > 60:
+                snippet = snippet[:60] + '...'
+            create_notification(cursor, post_row['user_id'],
+                                f'{actor_name} commented on your post: "{snippet}"',
+                                'newComment', actor_id=user_id, target_id=post_id)
+
         mysql.connection.commit()
         cursor.close()
         return jsonify({"status": "success"})
@@ -296,6 +309,11 @@ def follow_user():
             cursor.execute("INSERT IGNORE INTO followings (my_id, following_id) VALUES (%s, %s)", (my_id, target_id))
             cursor.execute("INSERT IGNORE INTO followers (user_id, followed_by_id) VALUES (%s, %s)", (target_id, my_id))
             action = "followed"
+
+            # Notify the user who just got a new follower
+            actor_name = get_username(cursor, my_id)
+            create_notification(cursor, target_id, f'{actor_name} started following you',
+                                'newFollower', actor_id=my_id, target_id=None, dedupe=True)
             
         mysql.connection.commit()
         cursor.close()
@@ -415,6 +433,96 @@ def temp_delete_chat():
     except Exception as e:
         cursor.close()
         return jsonify({"status": "error", "message": str(e)}), 500
+
+
+def get_username(cursor, user_id):
+    cursor.execute("SELECT username FROM users WHERE id = %s", (user_id,))
+    row = cursor.fetchone()
+    return row['username'] if row else 'Someone'
+
+
+def create_notification(cursor, reciever_id, message, note_type, actor_id=None, target_id=None, dedupe=False):
+    """Insert one notification row. Uses the caller's cursor, so it is saved by the caller's commit.
+    dedupe=True skips it if the same actor already sent the same type for the same target
+    (stops follow/unfollow and like/unlike spamming)."""
+    if not reciever_id or (actor_id and int(reciever_id) == int(actor_id)):
+        return
+    try:
+        if dedupe:
+            cursor.execute("""
+                SELECT NoteID FROM notifications
+                WHERE recieverID = %s AND actorID <=> %s AND targetID <=> %s AND noteType = %s
+                LIMIT 1
+            """, (reciever_id, actor_id, target_id, note_type))
+            if cursor.fetchone():
+                return
+        cursor.execute("""
+            INSERT INTO notifications (message, recieverID, actorID, targetID, noteType, is_read)
+            VALUES (%s, %s, %s, %s, %s, 0)
+        """, (message, reciever_id, actor_id, target_id, note_type))
+    except Exception as e:
+        # A notification failure must never break the follow/like/comment itself
+        print("create_notification failed:", e)
+
+
+@app.route('/notifications')
+def notifications_page():
+    user_id = session.get('user_id')
+    if not user_id:
+        return redirect(url_for('login'))
+
+    cursor = mysql.connection.cursor()
+    cursor.execute("SELECT * FROM users WHERE id = %s", (user_id,))
+    current_user = cursor.fetchone()
+
+    cursor.execute("""
+        SELECT n.*, u.username AS actor_username, u.verified AS actor_verified
+        FROM notifications n
+        LEFT JOIN users u ON n.actorID = u.id
+        WHERE n.recieverID = %s
+        ORDER BY n.sending_time DESC, n.NoteID DESC
+        LIMIT 100
+    """, (user_id,))
+    notifications = cursor.fetchall()
+
+    cursor.execute("UPDATE notifications SET is_read = 1 WHERE recieverID = %s AND is_read = 0", (user_id,))
+    mysql.connection.commit()
+    cursor.close()
+
+    return render_template('notifications.html', current_user=current_user, notifications=notifications)
+
+
+@app.route('/api/notifications/unread_status')
+def notifications_unread_status():
+    user_id = session.get('user_id')
+    if not user_id:
+        return jsonify({"has_unread": False, "unread_count": 0})
+
+    cursor = mysql.connection.cursor()
+    cursor.execute("""
+        SELECT COUNT(*) AS cnt, COALESCE(MAX(NoteID), 0) AS latest_id
+        FROM notifications WHERE recieverID = %s AND is_read = 0
+    """, (user_id,))
+    row = cursor.fetchone()
+    cursor.close()
+
+    cnt = int(row['cnt']) if row else 0
+    latest_id = int(row['latest_id']) if row else 0
+    return jsonify({"has_unread": cnt > 0, "unread_count": cnt, "latest_id": latest_id})
+
+
+@app.route('/api/notifications/mark_read', methods=['POST'])
+def mark_notifications_read():
+    user_id = session.get('user_id')
+    if not user_id:
+        return jsonify({"status": "error"}), 401
+
+    cursor = mysql.connection.cursor()
+    cursor.execute("UPDATE notifications SET is_read = 1 WHERE recieverID = %s AND is_read = 0", (user_id,))
+    mysql.connection.commit()
+    cursor.close()
+    return jsonify({"status": "success"})
+
 
 @app.route('/api/send', methods=['POST'])
 def send_message():
@@ -833,6 +941,14 @@ def toggle_like():
         else:
             cursor.execute("INSERT INTO likes (post_id, user_id) VALUES (%s, %s)", (post_id, user_id))
             liked = True
+
+            # Notify the post owner (only once per person per post)
+            cursor.execute("SELECT user_id FROM posts WHERE id = %s", (post_id,))
+            post_row = cursor.fetchone()
+            if post_row:
+                actor_name = get_username(cursor, user_id)
+                create_notification(cursor, post_row['user_id'], f'{actor_name} liked your post',
+                                    'postNewLike', actor_id=user_id, target_id=post_id, dedupe=True)
 
         mysql.connection.commit()
 

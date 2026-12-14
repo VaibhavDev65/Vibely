@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vibely - Notifications</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.3.1/css/all.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='utility.css') }}">
+    <link rel="shortcut icon" href="{{ url_for('static', filename='assets/logo.png') }}" type="image/x-icon">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600&display=swap');
+        * { font-family: 'Poppins', sans-serif; }
+        body { background-color: #0b0b0f; color: #fff; }
+        .glass-sidebar {
+            background: rgba(18, 18, 24, 0.95);
+            border-right: 1px solid rgba(255, 255, 255, 0.08);
+        }
+    </style>
+</head>
+
+<body class="h-screen flex flex-col md:flex-row overflow-hidden">
+
+    <!-- DESKTOP LEFT SIDEBAR -->
+    <div class="hidden md:flex w-[240px] glass-sidebar flex-col h-full p-4 justify-between z-20 shrink-0">
+        <div>
+            <h1 class="font-bold text-xl bg-gradient-to-r from-pink-500 to-indigo-500 bg-clip-text text-transparent mb-8 px-2">
+                Vibely
+            </h1>
+            <div class="space-y-2">
+                <a href="/home" class="flex items-center gap-4 p-3 rounded-lg hover:bg-gray-800">
+                    <i class="fa-solid fa-house"></i> Home
+                </a>
+                <a href="/inbox" class="flex items-center gap-4 p-3 rounded-lg hover:bg-gray-800">
+                    <i class="fa-solid fa-paper-plane"></i> Messages
+                </a>
+                <a href="/notifications" class="flex items-center gap-4 p-3 rounded-lg bg-gray-800/80 font-semibold text-white">
+                    <i class="fa-solid fa-heart text-rose-500"></i> Notifications
+                </a>
+                <a href="{{ url_for('profile', username=current_user.username) }}" class="flex items-center gap-4 p-3 rounded-lg hover:bg-gray-800">
+                    <i class="fa-solid fa-user"></i> Profile
+                </a>
+            </div>
+        </div>
+        <div class="border-t border-gray-800 pt-4">
+            <a href="/logout" class="block text-center text-xs text-red-400 py-2 bg-red-500/10 rounded-lg border border-red-500/20">
+                Log Out
+            </a>
+        </div>
+    </div>
+
+    <!-- MAIN NOTIFICATIONS AREA -->
+    <div class="flex-1 overflow-y-auto h-full">
+        <div class="max-w-[680px] mx-auto py-4 md:py-8 px-3 md:px-6">
+
+            <!-- MOBILE TOP BRAND HEADER (With Heart Icon) -->
+            <div class="md:hidden flex items-center justify-between mb-5 pb-3 border-b border-gray-800">
+                <div class="flex items-center gap-3">
+                    <a href="/home" class="text-gray-300 hover:text-white p-1">
+                        <i class="fa-solid fa-arrow-left"></i>
+                    </a>
+                    <h1 class="font-bold text-xl bg-gradient-to-r from-pink-500 to-indigo-500 bg-clip-text text-transparent">
+                        Vibely
+                    </h1>
+                </div>
+                <a href="/notifications" class="relative p-2 text-rose-500 text-lg">
+                    <i class="fa-solid fa-heart"></i>
+                </a>
+            </div>
+
+            <div class="flex items-center justify-between mb-6">
+                <h2 class="text-lg md:text-xl font-semibold">Notifications</h2>
+                <span class="text-xs text-gray-400">{{ notifications|length }} total</span>
+            </div>
+
+            {% if notifications %}
+            <div class="space-y-3">
+                {% for n in notifications %}
+                <div class="bg-[#121216] border {% if n.is_read == 0 %}border-rose-500/40 bg-rose-500/5{% else %}border-gray-800{% endif %} hover:border-gray-700 rounded-xl p-4 flex items-start gap-3.5 transition">
+                    <div class="w-10 h-10 rounded-full flex items-center justify-center shrink-0
+                        {% if n.noteType == 'newFollower' %}bg-indigo-500/15 text-indigo-400
+                        {% elif n.noteType == 'newComment' %}bg-emerald-500/15 text-emerald-400
+                        {% else %}bg-rose-500/15 text-rose-400{% endif %}">
+                        {% if n.noteType == 'newFollower' %}
+                            <i class="fa-solid fa-user-plus text-sm"></i>
+                        {% elif n.noteType == 'newComment' %}
+                            <i class="fa-solid fa-comment text-sm"></i>
+                        {% else %}
+                            <i class="fa-solid fa-heart text-sm"></i>
+                        {% endif %}
+                    </div>
+
+                    <div class="flex-1 min-w-0">
+                        <p class="text-sm text-gray-100 break-words">
+                            {% if n.noteType == 'newFollower' and n.actor_username %}
+                                <a href="/app/{{ n.actor_username }}" class="hover:underline">{{ n.message }}</a>
+                            {% elif n.targetID %}
+                                <a href="/app/feed/{{ n.targetID }}" class="hover:underline">{{ n.message }}</a>
+                            {% else %}
+                                {{ n.message }}
+                            {% endif %}
+                        </p>
+                        <div class="flex items-center gap-2 mt-1 text-xs text-gray-500">
+                            <span class="notif-time" data-utc="{{ n.sending_time.strftime('%Y-%m-%dT%H:%M:%SZ') }}">{{ n.sending_time }}</span>
+                            {% if n.is_read == 0 %}<span>•</span><span class="text-rose-400">New</span>{% endif %}
+                        </div>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+            {% else %}
+            <div class="bg-[#121216] border border-gray-800 rounded-xl p-10 text-center text-gray-400 text-sm">
+                <i class="fa-regular fa-heart text-2xl text-gray-600 mb-2 block"></i>
+                No notifications yet.
+            </div>
+            {% endif %}
+
+        </div>
+    </div>
+
+    <script>
+        // Show time in the viewer's local timezone as "2m ago", "3h ago" or a date
+        function timeAgo(iso) {
+            const d = new Date(iso);
+            const diff = Math.floor((Date.now() - d.getTime()) / 1000);
+            if (diff < 60) return 'just now';
+            if (diff < 3600) return Math.floor(diff / 60) + 'm ago';
+            if (diff < 86400) return Math.floor(diff / 3600) + 'h ago';
+            if (diff < 7 * 86400) return Math.floor(diff / 86400) + 'd ago';
+            return d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+        }
+        document.querySelectorAll('.notif-time').forEach(el => {
+            el.textContent = timeAgo(el.dataset.utc);
+            el.title = new Date(el.dataset.utc).toLocaleString();
+        });
+    </script>
+</body>
+
+</html>
