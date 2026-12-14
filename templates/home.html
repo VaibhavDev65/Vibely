@@ -36,36 +36,49 @@
 
 <body class="h-screen flex flex-col md:flex-row overflow-hidden pb-16 md:pb-0">
 
-    <!-- LEFT NAVIGATION BAR -->
-    <div class="hidden md:flex w-[240px] glass-sidebar flex-col h-full p-4 justify-between z-20 shrink-0">
-        <div>
-            <h1
-                class="font-bold text-xl bg-gradient-to-r from-pink-500 to-indigo-500 bg-clip-text text-transparent mb-8 px-2">
-                Vibely</h1>
-            <div class="space-y-2">
-                <a href="/home" class="flex items-center gap-4 p-3 rounded-lg hover:bg-gray-800 font-semibold"><i
-                        class="fa-solid fa-house"></i> Home</a>
-                <button onclick="toggleSearchDrawer()"
-                    class="w-full flex items-center gap-4 p-3 rounded-lg hover:bg-gray-800 text-left"><i
-                        class="fa-solid fa-search"></i> Search</button>
-                <!-- Desktop Sidebar ke andar (Messages link ke neeche) -->
-                <a href="/notifications" class="flex items-center gap-4 p-3 rounded-lg hover:bg-gray-800 relative">
-                    <i class="fa-solid fa-heart"></i> Notifications
+    <!-- LEFT NAVIGATION BAR: icons only by default, expands over the page on hover -->
+    <div class="hidden md:block w-[72px] shrink-0 relative z-30 h-full">
+        <div
+            class="group glass-sidebar absolute inset-y-0 left-0 w-[72px] hover:w-[240px] focus-within:w-[240px] hover:shadow-2xl hover:shadow-black/60 transition-[width] duration-300 ease-out overflow-hidden flex flex-col justify-between p-4">
+            <div>
+                <a href="/home" class="flex items-center gap-3 mb-8 whitespace-nowrap">
+                    <img src="{{ url_for('static', filename='logo.png') }}" alt="Vibely"
+                        onerror="if(!this.dataset.f){this.dataset.f=1;this.src='{{ url_for('static', filename='assets/logo.png') }}';}"
+                        class="w-10 h-10 object-contain shrink-0">
+                    <span
+                        class="nav-label font-bold text-xl bg-gradient-to-r from-pink-500 to-indigo-500 bg-clip-text text-transparent opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity duration-200">Vibely</span>
                 </a>
-                <a href="/inbox" class="flex items-center gap-4 p-3 rounded-lg hover:bg-gray-800"><i
-                        class="fa-solid fa-paper-plane"></i> Messages</a>
-                <button onclick="toggleCreateModal()"
-                    class="w-full flex items-center gap-4 p-3 rounded-lg hover:bg-gray-800"><i
-                        class="fa-solid fa-plus"></i> Create</button>
-                <a href="{{ url_for('profile', username=current_user.username) }}"
-                    class="flex items-center gap-4 p-3 rounded-lg hover:bg-gray-800 font-semibold"><i
-                        class="fa-solid fa-user"></i> Profile</a>
+                <div class="space-y-2">
+                    <a href="/home" class="flex items-center gap-4 p-3 rounded-lg hover:bg-gray-800 font-semibold whitespace-nowrap">
+                        <i class="fa-solid fa-house w-5 text-center shrink-0"></i>
+                        <span class="nav-label opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity duration-200">Home</span></a>
+                    <button onclick="toggleSearchDrawer()"
+                        class="w-full flex items-center gap-4 p-3 rounded-lg hover:bg-gray-800 text-left whitespace-nowrap">
+                        <i class="fa-solid fa-search w-5 text-center shrink-0"></i>
+                        <span class="nav-label opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity duration-200">Search</span></button>
+                    <a href="/notifications" class="flex items-center gap-4 p-3 rounded-lg hover:bg-gray-800 relative whitespace-nowrap">
+                        <i class="fa-solid fa-heart w-5 text-center shrink-0"></i>
+                        <span class="nav-label opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity duration-200">Notifications</span>
+                    </a>
+                    <a href="/inbox" class="flex items-center gap-4 p-3 rounded-lg hover:bg-gray-800 relative whitespace-nowrap">
+                        <i class="fa-solid fa-paper-plane w-5 text-center shrink-0"></i>
+                        <span class="nav-label opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity duration-200">Messages</span></a>
+                    <button onclick="toggleCreateModal()"
+                        class="w-full flex items-center gap-4 p-3 rounded-lg hover:bg-gray-800 whitespace-nowrap">
+                        <i class="fa-solid fa-plus w-5 text-center shrink-0"></i>
+                        <span class="nav-label opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity duration-200">Create</span></button>
+                    <a href="{{ url_for('profile', username=current_user.username) }}"
+                        class="flex items-center gap-4 p-3 rounded-lg hover:bg-gray-800 font-semibold whitespace-nowrap">
+                        <i class="fa-solid fa-user w-5 text-center shrink-0"></i>
+                        <span class="nav-label opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity duration-200">Profile</span></a>
+                </div>
             </div>
-        </div>
-        <div class="border-t border-gray-800 pt-4">
-            <a href="/logout"
-                class="block text-center text-xs text-red-400 py-2 bg-red-500/10 rounded-lg border border-red-500/20">Log
-                Out</a>
+            <div class="border-t border-gray-800 pt-4">
+                <a href="/logout"
+                    class="flex items-center justify-center gap-3 text-xs text-red-400 py-2 bg-red-500/10 rounded-lg border border-red-500/20 whitespace-nowrap">
+                    <i class="fa-solid fa-right-from-bracket shrink-0"></i>
+                    <span class="nav-label hidden group-hover:inline group-focus-within:inline">Log Out</span></a>
+            </div>
         </div>
     </div>
 
@@ -83,8 +96,8 @@
     </div>
 
     <!-- EXPANDING SEARCH DRAWER -->
-    <div id="search-drawer"
-        class="w-0 overflow-hidden bg-[#121216] border-r border-gray-800 transition-all duration-300 flex flex-col z-40 fixed md:relative h-full top-0 left-0">
+    <div id="search-drawer" style="border-right: none;"
+        class="invisible pointer-events-none w-0 overflow-hidden bg-[#121216] transition-all duration-300 flex flex-col z-40 md:z-20 fixed md:relative h-full top-0 left-0">
         <div class="p-4 border-b border-gray-800 flex justify-between items-center w-72 md:w-80">
             <h2 class="font-bold text-lg">Search</h2>
             <button onclick="toggleSearchDrawer()" class="text-gray-400 hover:text-white text-lg p-1">✕</button>
@@ -103,10 +116,15 @@
             <!-- MOBILE TOP BRAND HEADER -->
             <!-- Mobile Top Brand Header ke andar (Vibely h1 ke saath) -->
             <div class="md:hidden flex items-center justify-between mb-4 px-1">
-                <h1
-                    class="font-bold text-xl bg-gradient-to-r from-pink-500 to-indigo-500 bg-clip-text text-transparent">
-                    Vibely
-                </h1>
+                <a href="/home" class="flex items-center gap-2">
+                    <img src="{{ url_for('static', filename='logo.png') }}" alt="Vibely"
+                        onerror="if(!this.dataset.f){this.dataset.f=1;this.src='{{ url_for('static', filename='assets/logo.png') }}';}"
+                        class="w-8 h-8 object-contain shrink-0">
+                    <h1
+                        class="font-bold text-xl bg-gradient-to-r from-pink-500 to-indigo-500 bg-clip-text text-transparent">
+                        Vibely
+                    </h1>
+                </a>
                 <a href="/notifications" aria-label="Notifications"
                     class="relative p-2 text-rose-500 hover:text-rose-400 text-xl">
                     <i class="fa-solid fa-heart"></i>
@@ -265,12 +283,24 @@
     <!-- JAVASCRIPT LOGIC -->
     <script>
         let searchOpen = false;
+        let drawerHideTimer = null;
         let isLoading = false;
 
         function toggleSearchDrawer() {
             const drawer = document.getElementById('search-drawer');
             searchOpen = !searchOpen;
-            drawer.style.width = searchOpen ? '300px' : '0px';
+            clearTimeout(drawerHideTimer);
+            if (searchOpen) {
+                // show first, then slide open
+                drawer.classList.remove('invisible', 'pointer-events-none');
+                drawer.style.width = '300px';
+            } else {
+                // slide closed, then fully hide it
+                drawer.style.width = '0px';
+                drawerHideTimer = setTimeout(() => {
+                    drawer.classList.add('invisible', 'pointer-events-none');
+                }, 300);
+            }
         }
 
         function toggleCreateModal() {
@@ -427,68 +457,71 @@
             }
         }
 
-        // Global Unread Message Checker for Home and Profile Navigation
+        // ---- Navigation badges (number on the Messages icon and on the heart icon) ----
+        const lastBadgeCount = {};
+
+        function setNavBadge(linkSelector, badgeClass, colorClass, count) {
+            document.querySelectorAll(linkSelector).forEach(el => {
+                let badge = el.querySelector('.' + badgeClass);
+                if (count > 0) {
+                    if (!badge) {
+                        badge = document.createElement('span');
+                        // top-right of the icon on phones and on the collapsed sidebar, vertically centred when the sidebar is expanded
+                        badge.className = badgeClass + ' absolute -top-0.5 -right-0.5 md:top-1 md:right-1 md:group-hover:top-1/2 md:group-hover:-translate-y-1/2 md:group-hover:right-3 ' +
+                            'min-w-[18px] h-[18px] px-1 flex items-center justify-center text-[10px] font-semibold leading-none ' +
+                            'text-white rounded-full ring-2 ring-[#0b0b0f] ' + colorClass;
+                        el.classList.add('relative');
+                        el.appendChild(badge);
+                    }
+                    badge.textContent = count > 9 ? '9+' : count;
+                    if (count > (lastBadgeCount[badgeClass] || 0)) {
+                        badge.animate([{ transform: 'scale(1.6)' }, { transform: 'scale(1)' }], { duration: 350 });
+                    }
+                } else if (badge) {
+                    badge.remove();
+                }
+            });
+            lastBadgeCount[badgeClass] = count;
+        }
+
+        // Messages icon: number of CHATS that have new messages (not the number of messages)
+        let msgChecking = false;
         function checkGlobalUnreadMessages() {
+            if (msgChecking || document.hidden) return;
+            msgChecking = true;
             fetch('/api/unread_status')
                 .then(res => res.json())
                 .then(data => {
-                    document.querySelectorAll('a[href="/inbox"]').forEach(el => {
-                        let dot = el.querySelector('.unread-red-dot');
-                        if (data.has_unread) {
-                            if (!dot) {
-                                dot = document.createElement('span');
-                                dot.className = 'unread-red-dot absolute top-2 right-3 w-2.5 h-2.5 bg-red-500 rounded-full ring-2 ring-[#121216]';
-                                el.style.position = 'relative';
-                                el.appendChild(dot);
-                            }
-                        } else {
-                            if (dot) dot.remove();
-                        }
-                    });
-                });
+                    const chats = (data.unread_chats !== undefined) ? data.unread_chats : (data.has_unread ? 1 : 0);
+                    setNavBadge('a[href="/inbox"]', 'unread-red-dot', 'bg-red-500', chats);
+                })
+                .catch(() => { })
+                .finally(() => { msgChecking = false; });
         }
         setInterval(checkGlobalUnreadMessages, 2000);
         window.addEventListener('DOMContentLoaded', checkGlobalUnreadMessages);
 
-        // Notification badge (heart icon) - shows number of NEW (unread) notifications, checked every 2 sec
-        let lastNotifCount = 0;
+        // Heart icon: number of NEW (unread) notifications
         let notifChecking = false;
-
         function checkGlobalUnreadNotifications() {
-            if (notifChecking || document.hidden) return;   // skip overlapping / background-tab requests
+            if (notifChecking || document.hidden) return;
             notifChecking = true;
             fetch('/api/notifications/unread_status')
                 .then(res => res.json())
                 .then(data => {
-                    const count = data.unread_count || 0;
-                    document.querySelectorAll('a[href="/notifications"]').forEach(el => {
-                        let badge = el.querySelector('.notif-red-dot');
-                        if (count > 0) {
-                            if (!badge) {
-                                badge = document.createElement('span');
-                                badge.className = 'notif-red-dot absolute -top-0.5 -right-0.5 md:top-1/2 md:-translate-y-1/2 md:right-3 ' +
-                                    'min-w-[18px] h-[18px] px-1 flex items-center justify-center text-[10px] font-semibold leading-none ' +
-                                    'text-white bg-rose-500 rounded-full ring-2 ring-[#0b0b0f]';
-                                el.classList.add('relative');
-                                el.appendChild(badge);
-                            }
-                            badge.textContent = count > 9 ? '9+' : count;
-                            // small pulse when a NEW notification arrives
-                            if (count > lastNotifCount) {
-                                badge.animate([{ transform: 'scale(1.6)' }, { transform: 'scale(1)' }], { duration: 350 });
-                            }
-                        } else if (badge) {
-                            badge.remove();
-                        }
-                    });
-                    lastNotifCount = count;
+                    setNavBadge('a[href="/notifications"]', 'notif-red-dot', 'bg-rose-500', data.unread_count || 0);
                 })
                 .catch(() => { })
                 .finally(() => { notifChecking = false; });
         }
         setInterval(checkGlobalUnreadNotifications, 2000);
         window.addEventListener('DOMContentLoaded', checkGlobalUnreadNotifications);
-        document.addEventListener('visibilitychange', checkGlobalUnreadNotifications);
+
+        // Re-check immediately when the tab becomes visible again
+        document.addEventListener('visibilitychange', () => {
+            checkGlobalUnreadMessages();
+            checkGlobalUnreadNotifications();
+        });
     </script>
 </body>
 

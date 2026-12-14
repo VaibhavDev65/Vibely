@@ -547,16 +547,19 @@ def unread_status():
         return jsonify({"has_unread": False})
     
     cursor = mysql.connection.cursor()
+    # Same conditions as the chat list (/inbox, /api/chat_list), so the number on the
+    # Messages icon always matches the highlighted chats.
     cursor.execute("""
-        SELECT COUNT(*) as count 
-        FROM messages 
-        WHERE receiver_id = %s AND is_seen = 0 AND delete_status = 0
+        SELECT COUNT(DISTINCT sender_id) AS chats, COUNT(*) AS msgs
+        FROM messages
+        WHERE receiver_id = %s AND is_seen = 0 AND delete_status = 0 AND deleted = 0
     """, (user_id,))
     res = cursor.fetchone()
     cursor.close()
     
-    has_unread = res['count'] > 0 if res else False
-    return jsonify({"has_unread": has_unread})
+    chats = int(res['chats']) if res and res['chats'] else 0
+    msgs = int(res['msgs']) if res and res['msgs'] else 0
+    return jsonify({"has_unread": chats > 0, "unread_chats": chats, "unread_messages": msgs})
 
 @app.route('/app/<username>')
 def profile(username):
